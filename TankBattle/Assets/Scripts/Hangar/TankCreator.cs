@@ -54,8 +54,6 @@ public class TankCreator : MonoBehaviour
             CreatePartButtons(_allParts);
             _currentSort = -1;
         });
-
-
         SectionButtons[1].onClick.AddListener(() =>
         {
             ClearButtons();
@@ -479,28 +477,59 @@ public class TankCreator : MonoBehaviour
             if (currentQueuePart == null || currentQueuePart.PartContainer == null)
                 continue;
 
-            var containerSlots = currentQueuePart.PartContainer.TurretPlace;
-            for (int i = 0; i < containerSlots.Count; i++)
-            {
-                if (containerSlots[i].Part != null)
-                {
-                    partQueue.Enqueue(containerSlots[i].Part);
-                    allParts.Add(containerSlots[i].Part);
-                }
-            }
-
-            containerSlots = currentQueuePart.PartContainer.GunPlace;
-            for (int i = 0; i < containerSlots.Count; i++)
-            {
-                if (containerSlots[i].Part != null)
-                {
-                    partQueue.Enqueue(containerSlots[i].Part);
-                    allParts.Add(containerSlots[i].Part);
-                }
-            }
+            GetPartsFromList(currentQueuePart.PartContainer.TurretPlace);
+            GetPartsFromList(currentQueuePart.PartContainer.GunPlace);
         }
 
         return allParts;
+
+        void GetPartsFromList(List<PartContainerSlot> partContainerSlots)
+        {
+            for (int i = 0; i < partContainerSlots.Count; i++)
+            {
+                if (partContainerSlots[i].Part != null)
+                {
+                    partQueue.Enqueue(partContainerSlots[i].Part);
+                    allParts.Add(partContainerSlots[i].Part);
+                }
+            }
+        }
+    }
+
+    public static List<PartSave> GetPartSaveLit(PartSave partSave)
+    {
+        List<PartSave> allParts = new();
+
+        Queue<PartSave> partQueue = new();
+        if (partSave == null)
+            return allParts;
+
+        partQueue.Enqueue(partSave);
+        allParts.Add(partSave);
+
+        PartSave currentQueuePart;
+
+        while (partQueue.Count != 0)
+        {
+            currentQueuePart = partQueue.Dequeue();
+
+            if (currentQueuePart == null)
+                continue;
+
+            GetPartsFromList(currentQueuePart.PartSlotsTurret);
+            GetPartsFromList(currentQueuePart.PartSlotsGuns);
+        }
+
+        return allParts;
+
+        void GetPartsFromList(List<PartSaveSlotInfo> partContainerSlots)
+        {
+            foreach (var item in partContainerSlots)
+            {
+                partQueue.Enqueue(item.partSave);
+                allParts.Add(item.partSave);
+            }
+        }
     }
 
     private void CreateSlotForPart(PartContainerSlot container, Transform parent, int index)
@@ -685,7 +714,6 @@ public class TankCreator : MonoBehaviour
             }
         }
     }
-
 
     public static ITankPart PartSaveToTankParts(PartSave loadingPart, out Dictionary<PartSave, ITankPart> createdParts)
     {

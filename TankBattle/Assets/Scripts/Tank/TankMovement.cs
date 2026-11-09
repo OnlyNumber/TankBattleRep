@@ -1,94 +1,91 @@
-using System;
-using UnityEditor.Experimental.GraphView;
 using UnityEngine;
-using UnityEngine.UIElements;
 
 public class TankMovement : MonoBehaviour
 {
     [SerializeField] private Rigidbody _rb;
 
     private HullStats _hullStats;
-
-
     private float _currentSpeed;
     private Vector3 _currentMoveDirection;
-
+    private Quaternion _targetRotation;
+    private bool _isMoving;
 
     public void Initialize(HullStats hullStats)
     {
         _hullStats = hullStats;
-
     }
 
-    void Update()
+    private void Update()
     {
-        if (Mathf.Abs(_currentMoveDirection.normalized.x) > 0 || Mathf.Abs(_currentMoveDirection.normalized.y) > 0)
-            MoveTank(_currentMoveDirection.normalized);
+        // Збираємо введення в Update (щоб не пропустити натискання клавіш), 
+        // але саму фізику та рух обробляємо у FixedUpdate
+        if (_hullStats == null) return;
+
+        _isMoving = Mathf.Abs(_currentMoveDirection.x) > 0.01f || Mathf.Abs(_currentMoveDirection.y) > 0.01f;
+
+        if (_isMoving)
+        {
+            Vector3 moveDirNorm = _currentMoveDirection.normalized;
+            Vector3 inputDir3D = new Vector3(moveDirNorm.x, 0, moveDirNorm.y);
+
+            // Визначаємо, їдемо ми вперед чи назад відносно того, куди дивиться корпус
+            bool isMovingForward = Vector3.Dot(transform.forward, inputDir3D) >= 0;
+
+            if (isMovingForward)
+            {
+                _currentSpeed += _hullStats.Acceleration * Time.deltaTime;
+                _targetRotation = Quaternion.LookRotation(inputDir3D, Vector3.up);
+            }
+            else
+            {
+                // Задній хід (можна трохи зменшити прискорення або залишити стандартним)
+                _currentSpeed -= _hullStats.Acceleration * Time.deltaTime;
+                _targetRotation = Quaternion.LookRotation(-inputDir3D, Vector3.up);
+            }
+        }
         else
+        {
             Decelerate(_hullStats.Decceleration);
-
-    }
-
-    public void SetMoveDirection(Vector3 direciton)
-    {
-        _currentMoveDirection = direciton;
-    }
-
-    private void MoveTank(Vector2 moveDirection)
-    {
-        if (Vector3.Dot(transform.forward, new Vector3(moveDirection.x, 0, moveDirection.y)) >= 0)
-        {
-            _currentSpeed += _hullStats.Acceleration * Time.deltaTime;
-            Quaternion targetRotation = Quaternion.LookRotation(new Vector3(moveDirection.x, 0, moveDirection.y), Vector3.up);
-
-
-            _rb.MoveRotation(Quaternion.RotateTowards(
-                    _rb.rotation,
-                    targetRotation,
-                    _hullStats.RotationSpeed * Time.deltaTime));
-
-            if (_currentSpeed < 0)
-            {
-                Decelerate(_hullStats.Decceleration);
-                return;
-            }
-
-            _rb.MovePosition(transform.position + transform.forward * _currentSpeed * Time.deltaTime);
-        }
-        else
-        {
-            _currentSpeed -= _hullStats.Acceleration * Time.deltaTime;
-            Quaternion targetRotation = Quaternion.LookRotation(-new Vector3(moveDirection.x, 0, moveDirection.y), Vector3.up);
-
-            _rb.MoveRotation(Quaternion.RotateTowards(
-                    _rb.rotation,
-                    targetRotation,
-                    _hullStats.RotationSpeed * Time.deltaTime));
-
-            if (_currentSpeed > 0)
-            {
-                Decelerate(_hullStats.Decceleration);
-                return;
-            }
-
-            _rb.MovePosition(transform.position + transform.forward * _currentSpeed * Time.deltaTime);
         }
 
-        Math.Clamp(_currentSpeed, _hullStats.MaxSpeed / 2, _hullStats.MaxSpeed);
+        // Суворо обмежуємо швидкість (від половинної швидкості назад до повної вперед)
+        float maxSpeed = _hullStats.MaxSpeed;
+        _currentSpeed = Mathf.Clamp(_currentSpeed, -maxSpeed * 0.5f, maxSpeed);
     }
 
-    private void Decelerate(float acceleration)
+    private void FixedUpdate()
     {
+        if (_hullStats == null) return;
 
-        //Math.Clamp(_currentSpeed, maxSpeed / 2, maxSpeed);
-        if (_currentSpeed < 0)
-            _currentSpeed += acceleration * Time.deltaTime;
-        if (_currentSpeed > 0)
-            _currentSpeed -= acceleration * Time.deltaTime;
+        // 1. Плавний поворот через Rigidbody
+        Quaternion rotated = Quaternion.RotateTowards(
+            _rb.rotation,
+            _targetRotation,
+            _hullStats.RotationSpeed * Time.fixedDeltaTime);
+        _rb.MoveRotation(rotated);
 
-        if (_currentSpeed > 0.1f && _currentSpeed < 0.1f)
-            _currentSpeed = 0;
+        // 2. Фізичне переміщення через velocity (танки тепер не проїжджатимуть крізь інші колайдери)
+        Vector3 velocity = transform.forward * _currentSpeed;
+        velocity.y = _rb.linearVelocity.y; // Зберігаємо гравітацію
+        _rb.linearVelocity = velocity;
+    }
 
-        _rb.MovePosition(transform.position + transform.forward * _currentSpeed * Time.deltaTime);
+    public void SetMoveDirection(Vector3 direction)
+    {
+        _currentMoveDirection = direction;
+    }
+
+    private void Decelerate(float decelerationRate)
+    {
+        if (_currentSpeed > 0f)
+        {
+            _currentSpeed -= decelerationRate * Time.deltaTime;
+            if (_currentSpeed < 0f) _currentSpeed = 0f;
+        }
+        else if (_currentSpeed < 0f)
+        {
+            _currentSpeed += decelerationRate * Time.deltaTime;
+            if (_currentSpeed > 0f) _currentSpeed = 0f;
+        }
     }
 }

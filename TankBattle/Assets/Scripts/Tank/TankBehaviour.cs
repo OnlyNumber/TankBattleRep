@@ -11,7 +11,7 @@ public class TankBehaviour : MonoBehaviour, IPooled
     public HullArmor HullArmor;
     public List<TurretMovement> TankTurrets = new();
     public List<Gun> TankCannon = new();
-
+    
     private TankStatsController _tankStatsController = new();
 
     public int MaxHealth;
@@ -31,6 +31,12 @@ public class TankBehaviour : MonoBehaviour, IPooled
     private TurretGunner _turretGunner = new();
 
     public Action<TemporaryModifier> OnAddingTemporaryModifier;
+    
+    [field: SerializeField] public bool IsFriendly
+    {
+        private set;
+        get;
+    }
 
     public void Initialize()
     {
@@ -77,7 +83,7 @@ public class TankBehaviour : MonoBehaviour, IPooled
         foreach (var cannon in TankCannon)
         {
             if (cannon != null)
-                cannon.Initialize(tankColliders);
+                cannon.Initialize(tankColliders, IsFriendly);
         }
     }
 
@@ -124,6 +130,9 @@ public class TankBehaviour : MonoBehaviour, IPooled
                 parts.Add(needPart);
                 continue;
             }
+
+            if (item.Parent.childCount <= 0)
+                continue;
 
             var child = item.Parent.GetChild(0);
 

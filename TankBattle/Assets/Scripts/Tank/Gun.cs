@@ -42,11 +42,13 @@ public class Gun : MonoBehaviour, ITankPart
     private Stopwatch stopwatch = new();
     private TankStatsController _tankStatsController;
     private List<Collider> _tankColliders = new();
+    private bool _isFriendly;
 
-    public void Initialize(List<Collider> tankColliders)
+    public void Initialize(List<Collider> tankColliders, bool isFriendly)
     {
         _tankColliders.Clear();
         _tankColliders.AddRange(tankColliders);
+        _isFriendly = isFriendly;
     }
 
     public void TryShoot()
@@ -71,6 +73,11 @@ public class Gun : MonoBehaviour, ITankPart
 
     private void ReactionCollision(Projectile projectile, RaycastHit hit, Vector3 direction)
     {
+        var tankBehaviour = hit.collider.GetComponentInParent<TankBehaviour>();
+
+        if (tankBehaviour == null || tankBehaviour.IsFriendly == _isFriendly)
+            return;
+
         UtilitiesMath.CalculateHit(hit, _shellInfo, direction);
 
         projectile.ReturnToPool();
@@ -95,7 +102,7 @@ public class Gun : MonoBehaviour, ITankPart
         List<Description> descriptions = new()
         {
             new Description("Reload", _baseReloadTime.ToString()),
-            new Description("Speed", _shellInfo.Speed.ToString()),
+            new Description("Projectile Speed", _shellInfo.Speed.ToString()),
             new Description("Penetration", _shellInfo.Penetration.ToString()),
             new Description("Damage", _shellInfo.Damage.ToString())
         };

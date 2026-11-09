@@ -11,9 +11,7 @@ public class PlayerInstance : MonoBehaviour
     public PlayerData PlayerData;
 
     public Action<int> OnChangeMoney;
-
     public Action OnDataLoaded;
-
     public Action OnDataPartsUpdated;
 
 
