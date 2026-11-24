@@ -33,6 +33,12 @@ public class PlayerInstance : MonoBehaviour
         Load();
     }
 
+    public void SaveNothing()
+    {
+        PlayerData = null;
+        Save();
+    }
+
     #region  Save and Load
     public void Save()
     {

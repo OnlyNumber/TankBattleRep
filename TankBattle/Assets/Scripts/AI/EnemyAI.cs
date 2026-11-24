@@ -34,6 +34,12 @@ public class EnemyAI : MonoBehaviour
         ActivityAsync().Forget();
     }
 
+    public void DeactivateAI()
+    {
+        MyTank.MoveTank(Vector2.zero);
+        _cts.Cancel();
+    }
+    
     public bool FireTarget = true;
 
     private async UniTask ActivityAsync()

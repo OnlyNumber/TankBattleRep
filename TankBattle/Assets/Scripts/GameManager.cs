@@ -7,7 +7,8 @@ public class GameManager : MonoBehaviour
 {
     [SerializeField] private EnemySpawner _enemySpawner;
     [SerializeField] private RewardGiver _rewardGiver;
-    [SerializeField] private CompleteWaveWindow _completeWaveWindow;
+    [SerializeField] private ButtonWindow _completeWaveWindow;
+    [SerializeField] private ButtonWindow _loseWaveWindow;
 
 
     [SerializeField] private PlayerUI _playerUI;
@@ -25,6 +26,10 @@ public class GameManager : MonoBehaviour
     {
         PlayerInstance.Instance.OnDataLoaded += Initialize;
 
+        _completeWaveWindow.Button.onClick.AddListener(LoadHangar);
+        _loseWaveWindow.Button.onClick.AddListener(LoadMainMenu);
+
+
     }
 
     private void Initialize()
@@ -32,7 +37,7 @@ public class GameManager : MonoBehaviour
         var playerTank = CreatePlayer();
 
         playerTank.Initialize();
-        _playerTankControlling.Initialize(playerTank, _playerInput);
+        _playerTankControlling.Initialize(playerTank, _playerInput, PlayerDeath);
         _playerUI.Initialize(playerTank, _enemySpawner);
 
         foreach (var turret in playerTank.TankTurrets)
@@ -71,5 +76,25 @@ public class GameManager : MonoBehaviour
         tankBehaviour.SetUpParts(mainHull);
 
         return tankBehaviour;
+    }
+
+    private void PlayerDeath(TankBehaviour tankBehaviour)
+    {
+        _enemySpawner.DeactivateAI();
+        _loseWaveWindow.Show();
+    }
+
+    private void LoadHangar()
+    {
+        ControllerGameObjectPooler.ClearPools();
+        PlayerInstance.Instance.Save();
+        SceneController.LoadScene(SceneIndex.Hangar);
+    }
+
+    private void LoadMainMenu()
+    {
+        ControllerGameObjectPooler.ClearPools();
+        PlayerInstance.Instance.SaveNothing();
+        SceneController.LoadScene(SceneIndex.MainMenu);
     }
 }

@@ -29,6 +29,9 @@ public class EnemySpawner
     private TankBehaviour _targetTank;
     private int currentWave;
     private int _currentDeadEnemies;
+
+    private List<EnemyAI> _enemyAIs = new();
+
     public int CurrentDeadEnemies
     {
         get => _currentDeadEnemies;
@@ -83,6 +86,8 @@ public class EnemySpawner
             tankAI.Initialize(tank, _targetTank);
             tankAI.ActivateAI();
 
+            _enemyAIs.Add(tankAI);
+
             tankHealthBar.Initialize(tank.transform, tank);
 
             tank.OnDeath += DeathOfEnemy;
@@ -111,6 +116,16 @@ public class EnemySpawner
         CurrentDeadEnemies++;
         if (CurrentDeadEnemies >= EnemiesPerWave)
             ActivateWaves();
+
+    }
+
+    public void DeactivateAI()
+    {
+        foreach (var enemyAI in _enemyAIs)
+        {
+            if (enemyAI != null)
+                enemyAI.DeactivateAI();
+        }
 
     }
 

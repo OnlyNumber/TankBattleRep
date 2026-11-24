@@ -14,7 +14,6 @@ public class TankBehaviour : MonoBehaviour, IPooled
     
     private TankStatsController _tankStatsController = new();
 
-    public int MaxHealth;
     public HealthSystem TankHealthSystem
     {
         get;
@@ -40,7 +39,7 @@ public class TankBehaviour : MonoBehaviour, IPooled
 
     public void Initialize()
     {
-        TankHealthSystem = new HealthSystem(MaxHealth);
+        TankHealthSystem = new HealthSystem(HullArmor.MaxHealth);
         TankHealthSystem.OnHealthChanged += Death;
 
         TankMovement.Initialize(

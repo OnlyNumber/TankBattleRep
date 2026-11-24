@@ -497,7 +497,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ed97fe2befb362e4f8d3ad998d97c467, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HullArmor
-  MaxHealth: 100
+  MaxHealth: 15
   HullStats:
     _acceleration: 5
     _decceleration: 12
