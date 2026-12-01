@@ -28,6 +28,19 @@ public class Projectile : MonoBehaviour, IPooled
         _gameObjectPool = gameObjectPool;
     }
 
+    public void Initialize(float speed, List<Collider> tankColliders)
+    {
+        _tankColliders.AddRange(tankColliders);
+        _speed = speed;
+
+        _cts?.Cancel();
+        _cts?.Dispose();
+
+        _cts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
+
+        LifeTimeDeath(_cts.Token).Forget();
+    }
+
     private void Update()
     {
         transform.position += transform.forward * _speed * Time.deltaTime;
@@ -50,18 +63,7 @@ public class Projectile : MonoBehaviour, IPooled
         ReturnToPool();
     }
 
-    public void Initialize(float speed, List<Collider> tankColliders)
-    {
-        _tankColliders.AddRange(tankColliders);
-        _speed = speed;
-
-        _cts?.Cancel();
-        _cts?.Dispose();
-
-        _cts = CancellationTokenSource.CreateLinkedTokenSource(this.GetCancellationTokenOnDestroy());
-
-        LifeTimeDeath(_cts.Token).Forget();
-    }
+    
 
     public void Dispose()
     {
@@ -81,6 +83,5 @@ public class Projectile : MonoBehaviour, IPooled
         _cts = null;
         _gameObjectPool.ObjectPool.Release(this);
     }
-
 
 }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 public class PlayerTank : MonoBehaviour
@@ -7,10 +8,12 @@ public class PlayerTank : MonoBehaviour
 
     private bool _isInitialize;
 
-    public void Initialize(TankBehaviour playerTank, PlayerInput playerInput)
+    public void Initialize(TankBehaviour playerTank, PlayerInput playerInput, Action<TankBehaviour> onPlayerDeath = null)
     {
         _playerInput = playerInput;
         _playerTank = playerTank;
+
+        _playerTank.OnDeath += onPlayerDeath;
 
         _isInitialize = true;
     }

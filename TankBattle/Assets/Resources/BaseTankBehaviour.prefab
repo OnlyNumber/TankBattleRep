@@ -59,7 +59,7 @@ Rigidbody:
   m_UseGravity: 1
   m_IsKinematic: 0
   m_Interpolate: 0
-  m_Constraints: 0
+  m_Constraints: 20
   m_CollisionDetection: 0
 --- !u!114 &2075296132517487046
 MonoBehaviour:
@@ -88,6 +88,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TankBehaviour
   TankMovement: {fileID: 2075296132517487046}
   HullArmor: {fileID: 0}
-  TankTurret: {fileID: 0}
-  TankCannon: {fileID: 0}
+  TankTurrets: []
+  TankCannon:
+  - {fileID: 0}
   MaxHealth: 125
+  <IsFriendly>k__BackingField: 0

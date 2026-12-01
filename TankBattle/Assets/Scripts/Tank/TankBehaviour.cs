@@ -11,10 +11,9 @@ public class TankBehaviour : MonoBehaviour, IPooled
     public HullArmor HullArmor;
     public List<TurretMovement> TankTurrets = new();
     public List<Gun> TankCannon = new();
-
+    
     private TankStatsController _tankStatsController = new();
 
-    public int MaxHealth;
     public HealthSystem TankHealthSystem
     {
         get;
@@ -31,10 +30,16 @@ public class TankBehaviour : MonoBehaviour, IPooled
     private TurretGunner _turretGunner = new();
 
     public Action<TemporaryModifier> OnAddingTemporaryModifier;
+    
+    [field: SerializeField] public bool IsFriendly
+    {
+        private set;
+        get;
+    }
 
     public void Initialize()
     {
-        TankHealthSystem = new HealthSystem(MaxHealth);
+        TankHealthSystem = new HealthSystem(HullArmor.MaxHealth);
         TankHealthSystem.OnHealthChanged += Death;
 
         TankMovement.Initialize(
@@ -48,6 +53,9 @@ public class TankBehaviour : MonoBehaviour, IPooled
         }
 
         var parts = TankCreator.GetPartsList(HullArmor);
+
+        parts.Remove(HullArmor);
+
 
         foreach (var item in parts)
             item.PartCollider.enabled = false;
@@ -74,7 +82,7 @@ public class TankBehaviour : MonoBehaviour, IPooled
         foreach (var cannon in TankCannon)
         {
             if (cannon != null)
-                cannon.Initialize(tankColliders);
+                cannon.Initialize(tankColliders, IsFriendly);
         }
     }
 
@@ -122,6 +130,9 @@ public class TankBehaviour : MonoBehaviour, IPooled
                 continue;
             }
 
+            if (item.Parent.childCount <= 0)
+                continue;
+
             var child = item.Parent.GetChild(0);
 
             if (child != null)
@@ -158,6 +169,17 @@ public class TankBehaviour : MonoBehaviour, IPooled
     {
         TankMovement.SetMoveDirection(direction);
     }
+
+    public void RotateTank(Vector3 direction)
+    {
+        RotateTank(new Vector2(direction.x, direction.z));
+    }
+
+    public void RotateTank(Vector2 direction)
+    {
+        TankMovement.SetRotateDirection(direction);
+    }
+
 
     public void RotateTurret(Vector3 direction)
     {

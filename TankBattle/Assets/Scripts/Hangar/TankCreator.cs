@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -23,12 +24,25 @@ public class TankCreator : MonoBehaviour
 
     private Dictionary<ITankPart, PartSave> _createdParts = new();
     private List<PartButton> _createdButtons = new();
+
     private ITankPart _currentPart;
+    protected ITankPart currentPart
+    {
+        get => _currentPart;
+        set
+        {
+            _currentPart = value;
+            OnChangingPart?.Invoke(_currentPart);
+        }
+    }
+
     private PartSave _currentPartSave;
 
     private ITankPart _currentHull;
 
     private int _currentSort = -1;
+
+    public System.Action<ITankPart> OnChangingPart;
 
     private void Start()
     {
@@ -40,8 +54,6 @@ public class TankCreator : MonoBehaviour
             CreatePartButtons(_allParts);
             _currentSort = -1;
         });
-
-
         SectionButtons[1].onClick.AddListener(() =>
         {
             ClearButtons();
@@ -62,7 +74,12 @@ public class TankCreator : MonoBehaviour
         });
 
         _partStatsWindow.OnButtoPressed += SellOrDisconect;
+        _partStatsWindow.ClearAll();
 
+        _partStatsWindow.ActivateButton(false);
+
+        OnChangingPart += ChangePartStatsButtonName;
+        OnChangingPart += CheckCurrentPartNull;
     }
 
     [ContextMenu("Initialize")]
@@ -86,6 +103,9 @@ public class TankCreator : MonoBehaviour
 
         UpdateData();
 
+        if (_currentHull != null)
+            _currentHull.GameObject.transform.position = Vector3.zero;
+
     }
 
     private void UpdateData()
@@ -101,7 +121,6 @@ public class TankCreator : MonoBehaviour
 
     private void GetFirstTank()
     {
-        Debug.Log("GetFirstTank");
         _firstTank.HullArmor.PartContainer.FindMyParts();
         _firstTank.HullArmor.PartContainer.TurretPlace[0].Part.PartContainer.FindMyParts();
         PlayerInstance.Instance.PlayerData.CurrentTank = TankPartsToPartSave(_firstTank.HullArmor);
@@ -109,26 +128,33 @@ public class TankCreator : MonoBehaviour
 
     private void SellOrDisconect()
     {
-        if (_currentPart.IsBuiltIn)
+        if (currentPart == null)
             return;
 
-        if (GetPartsList(_currentHull).Contains(_currentPart))
+        if (currentPart.IsBuiltIn)
+            return;
+
+        if (GetPartsList(_currentHull).Contains(currentPart))
         {
             //Disconnect\\
 
-            if (_createdParts[_currentPart].PartSlotsTurret.Count > 0 &&
-            _createdParts[_currentPart].PartSlotsGuns.Count > 0)
+            if (_createdParts[currentPart].PartSlotsTurret.Count > 0 &&
+            _createdParts[currentPart].PartSlotsGuns.Count > 0)
             {
                 Debug.Log("Can t remove while attached parts");
                 return;
             }
 
+            var disconnectedParts = GetPartsList(_currentPart);
+
+            //Find and remove part on which placed currentPart from PartSave
             foreach (var item in _createdParts.Values)
             {
-                item.RemovePartFromTurrets(_createdParts[_currentPart]);
-                item.RemovePartFromGuns(_createdParts[_currentPart]);
+                item.RemovePartFromTurrets(_createdParts[currentPart]);
+                item.RemovePartFromGuns(_createdParts[currentPart]);
             }
 
+            //Find and remove part on which placed currentPart from ITankPart
             foreach (var part in _createdParts.Keys)
             {
                 if (part.PartContainer == null)
@@ -136,34 +162,46 @@ public class TankCreator : MonoBehaviour
 
                 foreach (var slot in part.PartContainer.TurretPlace)
                 {
-                    if (slot.Part == _currentPart)
+                    if (slot.Part == currentPart)
                         slot.Part = null;
                 }
 
                 foreach (var slot in part.PartContainer.GunPlace)
                 {
-                    if (slot.Part == _currentPart)
+                    if (slot.Part == currentPart)
                         slot.Part = null;
                 }
             }
 
+            foreach (var part in disconnectedParts)
+            {
+                _allParts.Add(_createdParts[part]);
+                _createdParts.Remove(part);
+            }
 
-            _allParts.Add(_createdParts[_currentPart]);
-            _createdParts.Remove(_currentPart);
-            Destroy(_currentPart.GameObject);
+            Destroy(currentPart.GameObject);
 
-            _currentPart = null;
+            if (currentPart is HullArmor && currentPart == _currentHull)
+                _currentHull = null;
+
+            currentPart = null;
             _currentPartSave = null;
 
-            //_currentPart
-            ShowSlots(true);
-
+            _partStatsWindow.ClearAll();
+            ChangePartStatsButtonName(currentPart);
             UpdateData();
-            _partStatsWindow.ClearDescription();
+
+            SaveParts();
+
+            if (_currentHull == null)
+                return;
+
+            ClearSlots();
+            //ShowSlots(true);
         }
         else
         {
-            if (_currentPart == null)
+            if (currentPart == null)
                 return;
 
             //Sell\\
@@ -171,21 +209,37 @@ public class TankCreator : MonoBehaviour
 
             _allParts.Remove(_currentPartSave);
 
-            Destroy(_currentPart.GameObject);
+            Destroy(currentPart.GameObject);
 
 
-            _currentPart = null;
+            currentPart = null;
             _currentPartSave = null;
 
             UpdateData();
         }
     }
 
-    private void Update()
+    private void LateUpdate()
     {
-        if (Mouse.current.leftButton.wasPressedThisFrame)
+        bool isPressed = false;
+        Vector2 pointPosition = Vector2.one;
+
+        if (Touchscreen.current != null && SwipeCameraController.GetActiveTouches() == 1)
         {
-            var ray = Camera.main.ScreenPointToRay(Mouse.current.position.ReadValue());
+            isPressed = true;
+            var touch = Touchscreen.current.primaryTouch;
+            pointPosition = touch.position.ReadValue();
+
+        }
+        else if (Mouse.current != null)
+        {
+            isPressed = Mouse.current.leftButton.wasPressedThisFrame;
+            pointPosition = Mouse.current.position.ReadValue();
+        }
+
+        if (isPressed)
+        {
+            var ray = Camera.main.ScreenPointToRay(pointPosition);
 
             if (Physics.Raycast(ray, out RaycastHit hit))
             {
@@ -193,14 +247,22 @@ public class TankCreator : MonoBehaviour
 
                 if (part != null)
                 {
-                    _currentPart = part;
-                    _currentPartSave = _createdParts[_currentPart];
+                    if (currentPart != null && !GetPartsList(_currentHull).Contains(currentPart))
+                        Destroy(currentPart.GameObject);
 
-                    _partStatsWindow.ClearDescription();
-                    _partStatsWindow.AddDescription(_currentPart.GetDescriptions().ToArray());
+                    currentPart = part;
+                    _currentPartSave = _createdParts[currentPart];
 
+                    SetStats(currentPart);
                     return;
                 }
+
+                if (currentPart is HullArmor)
+                {
+                    TryPlaceHullArmor();
+                    return;
+                }
+
 
                 PlacePart(hit.collider.GetComponent<PartSlot>());
             }
@@ -232,25 +294,27 @@ public class TankCreator : MonoBehaviour
             var pB = Instantiate(_partButtonPrefab);
             pB.transform.SetParent(_partButtonParent);
             _createdButtons.Add(pB);
-            pB.Text.text = parts[index].PartName;
-            pB.Button.onClick.AddListener(() => SetCurrentPart(partSave, CreatePart(PartsLoader.LoadPart(parts[index].PartName, parts[index].PartType).GetComponent<ITankPart>())));
+            pB.PartNameText.text = Shop.AddSpacesToString(parts[index].PartName);
+            pB.Button.onClick.AddListener(() => SetCurrentPart(
+                partSave,
+                CreatePart(PartsLoader.LoadPart(parts[index].PartName, parts[index].PartType).GetComponent<ITankPart>()))
+                );
         }
     }
 
     private void SetCurrentPart(PartSave partSave, ITankPart tankPart)
     {
-        if (_currentPart != null && !GetPartsList(_currentHull).Contains(_currentPart))
+        if (currentPart != null && !GetPartsList(_currentHull).Contains(currentPart))
         {
-            _createdParts.Remove(_currentPart);
-            Destroy(_currentPart.GameObject);
+            _createdParts.Remove(currentPart);
+            Destroy(currentPart.GameObject);
         }
 
-        _currentPart = tankPart;
+        currentPart = tankPart;
         _currentPartSave = partSave;
-        _partStatsWindow.ClearDescription();
-        _partStatsWindow.AddDescription(_currentPart.GetDescriptions().ToArray());
+        SetStats(currentPart);
 
-        _createdParts.Add(_currentPart, _currentPartSave);
+        _createdParts.Add(currentPart, _currentPartSave);
 
         if (tankPart.PartContainer != null)
         {
@@ -263,28 +327,13 @@ public class TankCreator : MonoBehaviour
                     _createdParts.Add(slot.Part, ConversionFromPart(slot.Part));
         }
 
-
-        if (tankPart is HullArmor)
-        {
-            if (_currentHull != null)
-                ClearHull();
-
-            _allParts.Remove(_currentPartSave);
-            _currentHull = _currentPart;
-            _currentPartSave = null;
-            _currentPart = null;
-
-
-        }
-
         SaveParts();
-
-        ShowSlots(true);
+        ShowSlots(currentPart);
     }
 
     private static ITankPart CreatePart(ITankPart tankPartPrefab)
     {
-        var part = Instantiate(tankPartPrefab.GameObject).GetComponent<ITankPart>();
+        var part = Instantiate(tankPartPrefab.GameObject, Vector3.one * 999, Quaternion.identity).GetComponent<ITankPart>();
         part.GameObject.name = tankPartPrefab.GameObject.name;
 
         if (part.PartContainer != null)
@@ -322,25 +371,38 @@ public class TankCreator : MonoBehaviour
         _createdButtons.Clear();
     }
 
+    private void TryPlaceHullArmor()
+    {
+        if (_currentHull != null)
+            return;
+
+        _currentHull = currentPart;
+        _allParts.Remove(_currentPartSave);
+        _currentPartSave = null;
+        currentPart = null;
+
+        _currentHull.GameObject.transform.position = Vector3.zero;
+
+        SaveParts();
+        ClearSlots();
+        UpdateData();
+    }
+
     private void PlacePart(PartSlot partSlot)
     {
-        //Debug.Log("PlacePart");
-
         if (partSlot == null)
             return;
 
-        partSlot.Slot.Part = _currentPart;
-        _currentPart.GameObject.transform.SetParent(partSlot.Slot.Parent);
-        _currentPart.GameObject.transform.localPosition = Vector3.zero;
+        partSlot.Slot.Part = currentPart;
+        currentPart.GameObject.transform.SetParent(partSlot.Slot.Parent);
+        currentPart.GameObject.transform.localPosition = Vector3.zero;
 
         _allParts.Remove(_currentPartSave);
-        _currentPart = null;
+        currentPart = null;
         _currentPartSave = null;
 
         SaveParts();
-
-        ShowSlots(true);
-
+        ClearSlots();
         UpdateData();
     }
 
@@ -348,12 +410,14 @@ public class TankCreator : MonoBehaviour
     {
         PlayerInstance.Instance.PlayerData.CurrentTank = TankPartsToPartSave(_currentHull);
         PlayerInstance.Instance.Save();
-
     }
 
-    private void ShowSlots(bool isTurret)
+    private void ShowSlots(ITankPart part)
     {
         ClearSlots();
+
+        if (_currentHull == null)
+            return;
 
         Queue<ITankPart> partQueue = new();
 
@@ -368,23 +432,27 @@ public class TankCreator : MonoBehaviour
             if (currentQueuePart.PartContainer == null)
                 continue;
 
+
+
             var containerSlots = currentQueuePart.PartContainer.TurretPlace;
             for (int i = 0; i < containerSlots.Count; i++)
             {
-                if (containerSlots[i].Part == null)
-                    CreateSlotForPart(containerSlots[i], containerSlots[i].Parent, i);
-                else
+                if (containerSlots[i].Part != null)
                     partQueue.Enqueue(containerSlots[i].Part);
+                else if (part is TurretMovement)
+                    CreateSlotForPart(containerSlots[i], containerSlots[i].Parent, i);
             }
+
 
             containerSlots = currentQueuePart.PartContainer.GunPlace;
             for (int i = 0; i < containerSlots.Count; i++)
             {
-                if (containerSlots[i].Part == null)
-                    CreateSlotForPart(containerSlots[i], containerSlots[i].Parent, i);
-                else
+                if (containerSlots[i].Part != null)
                     partQueue.Enqueue(containerSlots[i].Part);
+                else if (part is Gun)
+                    CreateSlotForPart(containerSlots[i], containerSlots[i].Parent, i);
             }
+
         }
     }
 
@@ -409,28 +477,59 @@ public class TankCreator : MonoBehaviour
             if (currentQueuePart == null || currentQueuePart.PartContainer == null)
                 continue;
 
-            var containerSlots = currentQueuePart.PartContainer.TurretPlace;
-            for (int i = 0; i < containerSlots.Count; i++)
-            {
-                if (containerSlots[i].Part != null)
-                {
-                    partQueue.Enqueue(containerSlots[i].Part);
-                    allParts.Add(containerSlots[i].Part);
-                }
-            }
-
-            containerSlots = currentQueuePart.PartContainer.GunPlace;
-            for (int i = 0; i < containerSlots.Count; i++)
-            {
-                if (containerSlots[i].Part != null)
-                {
-                    partQueue.Enqueue(containerSlots[i].Part);
-                    allParts.Add(containerSlots[i].Part);
-                }
-            }
+            GetPartsFromList(currentQueuePart.PartContainer.TurretPlace);
+            GetPartsFromList(currentQueuePart.PartContainer.GunPlace);
         }
 
         return allParts;
+
+        void GetPartsFromList(List<PartContainerSlot> partContainerSlots)
+        {
+            for (int i = 0; i < partContainerSlots.Count; i++)
+            {
+                if (partContainerSlots[i].Part != null)
+                {
+                    partQueue.Enqueue(partContainerSlots[i].Part);
+                    allParts.Add(partContainerSlots[i].Part);
+                }
+            }
+        }
+    }
+
+    public static List<PartSave> GetPartSaveLit(PartSave partSave)
+    {
+        List<PartSave> allParts = new();
+
+        Queue<PartSave> partQueue = new();
+        if (partSave == null)
+            return allParts;
+
+        partQueue.Enqueue(partSave);
+        allParts.Add(partSave);
+
+        PartSave currentQueuePart;
+
+        while (partQueue.Count != 0)
+        {
+            currentQueuePart = partQueue.Dequeue();
+
+            if (currentQueuePart == null)
+                continue;
+
+            GetPartsFromList(currentQueuePart.PartSlotsTurret);
+            GetPartsFromList(currentQueuePart.PartSlotsGuns);
+        }
+
+        return allParts;
+
+        void GetPartsFromList(List<PartSaveSlotInfo> partContainerSlots)
+        {
+            foreach (var item in partContainerSlots)
+            {
+                partQueue.Enqueue(item.partSave);
+                allParts.Add(item.partSave);
+            }
+        }
     }
 
     private void CreateSlotForPart(PartContainerSlot container, Transform parent, int index)
@@ -441,6 +540,43 @@ public class TankCreator : MonoBehaviour
         slot.Index = index;
 
         _partSlotsList.Add(slot);
+    }
+
+    private void SetStats(ITankPart tankPart)
+    {
+        _partStatsWindow.ClearAll();
+
+        _partStatsWindow.SetPartName(Shop.AddSpacesToString(tankPart.GameObject.name));
+        _partStatsWindow.AddDescription(tankPart.GetDescriptions().ToArray());
+    }
+
+    private void ChangePartStatsButtonName(ITankPart part)
+    {
+        if (part == null)
+        {
+            _partStatsWindow.SetButtonText("");
+            _partStatsWindow.ActivateButton(false);
+
+            return;
+        }
+
+        _partStatsWindow.ActivateButton(true);
+
+        if (GetPartsList(_currentHull).Contains(part))
+        {
+            _partStatsWindow.SetButtonText("Disconnect");
+        }
+        else
+        {
+            _partStatsWindow.SetButtonText("Sell");
+        }
+
+    }
+
+    private void CheckCurrentPartNull(ITankPart part)
+    {
+        if (part == null)
+            _partStatsWindow.ClearAll();
     }
 
     private void ClearSlots()
@@ -470,6 +606,9 @@ public class TankCreator : MonoBehaviour
 
     public static PartSave TankPartsToPartSave(ITankPart hullTankPart)
     {
+        if (hullTankPart == null)
+            return null;
+
         Dictionary<ITankPart, PartSave> partsToSave = new();
         Queue<ITankPart> partQueue = new();
 
@@ -576,15 +715,18 @@ public class TankCreator : MonoBehaviour
         }
     }
 
-
-
     public static ITankPart PartSaveToTankParts(PartSave loadingPart, out Dictionary<PartSave, ITankPart> createdParts)
     {
-
         ITankPart firstPart;
 
         Dictionary<PartSave, ITankPart> convertedParts = new();
         Queue<PartSave> partQueue = new();
+
+        if (loadingPart.PartName == null || loadingPart.PartName.Length < 1)
+        {
+            createdParts = new();
+            return null;
+        }
 
         firstPart = CreatePart(PartsLoader.LoadPart(loadingPart.PartName, loadingPart.PartType).GetComponent<HullArmor>());
 
@@ -635,6 +777,7 @@ public class TankCreator : MonoBehaviour
 
         return firstPart;
     }
+
     #endregion
 
     public static PartSave ConversionFromPart(ITankPart part)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.IO;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -10,9 +11,7 @@ public class PlayerInstance : MonoBehaviour
     public PlayerData PlayerData;
 
     public Action<int> OnChangeMoney;
-
     public Action OnDataLoaded;
-
     public Action OnDataPartsUpdated;
 
 
@@ -25,7 +24,19 @@ public class PlayerInstance : MonoBehaviour
 
         Instance = this;
 
+        StartCoroutine(LoadAll());
+    }
+
+    private IEnumerator LoadAll()
+    {
+        yield return new WaitForSeconds(0.5f);
         Load();
+    }
+
+    public void SaveNothing()
+    {
+        PlayerData = null;
+        Save();
     }
 
     #region  Save and Load
