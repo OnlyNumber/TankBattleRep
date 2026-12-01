@@ -170,6 +170,17 @@ public class TankBehaviour : MonoBehaviour, IPooled
         TankMovement.SetMoveDirection(direction);
     }
 
+    public void RotateTank(Vector3 direction)
+    {
+        RotateTank(new Vector2(direction.x, direction.z));
+    }
+
+    public void RotateTank(Vector2 direction)
+    {
+        TankMovement.SetRotateDirection(direction);
+    }
+
+
     public void RotateTurret(Vector3 direction)
     {
         _turretGunner.RotationInput(direction);

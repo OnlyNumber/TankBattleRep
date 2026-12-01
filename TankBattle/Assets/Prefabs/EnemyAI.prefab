@@ -48,4 +48,9 @@ MonoBehaviour:
   TargetTank: {fileID: 0}
   enemySettings:
     StopMovingRange: 10
+    RotatingRange: 20
     ShootRange: 15
+  _obstacleLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  FireTarget: 1

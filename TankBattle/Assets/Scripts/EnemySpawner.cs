@@ -11,7 +11,7 @@ public class EnemySpawner
     [SerializeField] private Transform ParentForAI;
 
     [SerializeField] private List<TankBehaviour> enemyTankPrefabs;
-    [SerializeField] private EnemyAI enemyAIPrefab;
+    [SerializeField] private List<EnemyAI> _enemyAIPrefabs;
     [SerializeField] private FollowingHealthBar healthBarPrefab;
 
     //TODO: Change to Zenject
@@ -73,8 +73,10 @@ public class EnemySpawner
             if (position == UtilitiesMath.NoAccessibleVector)
                 yield return null;
 
-            var tank = GameObject.Instantiate(enemyTankPrefabs[UnityEngine.Random.Range(0, enemyTankPrefabs.Count)]);
-            var tankAI = GameObject.Instantiate(enemyAIPrefab);
+            int randomTank = UnityEngine.Random.Range(0, enemyTankPrefabs.Count);
+
+            var tank = GameObject.Instantiate(enemyTankPrefabs[randomTank]);
+            var tankAI = GameObject.Instantiate(_enemyAIPrefabs[randomTank]);
             var tankHealthBar = GameObject.Instantiate(healthBarPrefab);
 
             tank.SetUpParts(tank.GetComponentInChildren<HullArmor>());

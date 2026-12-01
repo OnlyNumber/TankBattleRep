@@ -9,6 +9,8 @@ public class TankMovement : MonoBehaviour
     private Vector3 _currentMoveDirection;
     private Quaternion _targetRotation;
     private bool _isMoving;
+    private bool _isRotatingMode;
+
 
     public void Initialize(HullStats hullStats)
     {
@@ -23,30 +25,47 @@ public class TankMovement : MonoBehaviour
 
         _isMoving = Mathf.Abs(_currentMoveDirection.x) > 0.01f || Mathf.Abs(_currentMoveDirection.y) > 0.01f;
 
-        if (_isMoving)
+        if (_isRotatingMode)
         {
+
             Vector3 moveDirNorm = _currentMoveDirection.normalized;
             Vector3 inputDir3D = new Vector3(moveDirNorm.x, 0, moveDirNorm.y);
 
-            // Визначаємо, їдемо ми вперед чи назад відносно того, куди дивиться корпус
-            bool isMovingForward = Vector3.Dot(transform.forward, inputDir3D) >= 0;
+            Decelerate(_hullStats.Decceleration);
+            
+            _targetRotation = Quaternion.LookRotation(inputDir3D, Vector3.up);
 
-            if (isMovingForward)
-            {
-                _currentSpeed += _hullStats.Acceleration * Time.deltaTime;
-                _targetRotation = Quaternion.LookRotation(inputDir3D, Vector3.up);
-            }
-            else
-            {
-                // Задній хід (можна трохи зменшити прискорення або залишити стандартним)
-                _currentSpeed -= _hullStats.Acceleration * Time.deltaTime;
-                _targetRotation = Quaternion.LookRotation(-inputDir3D, Vector3.up);
-            }
         }
         else
         {
-            Decelerate(_hullStats.Decceleration);
+
+            if (_isMoving)
+            {
+                Vector3 moveDirNorm = _currentMoveDirection.normalized;
+                Vector3 inputDir3D = new Vector3(moveDirNorm.x, 0, moveDirNorm.y);
+
+                // Визначаємо, їдемо ми вперед чи назад відносно того, куди дивиться корпус
+                bool isMovingForward = Vector3.Dot(transform.forward, inputDir3D) >= 0;
+
+                if (isMovingForward)
+                {
+                    _currentSpeed += _hullStats.Acceleration * Time.deltaTime;
+                    _targetRotation = Quaternion.LookRotation(inputDir3D, Vector3.up);
+                }
+                else
+                {
+                    // Задній хід (можна трохи зменшити прискорення або залишити стандартним)
+                    _currentSpeed -= _hullStats.Acceleration * Time.deltaTime;
+                    _targetRotation = Quaternion.LookRotation(-inputDir3D, Vector3.up);
+                }
+            }
+            else
+            {
+                Decelerate(_hullStats.Decceleration);
+            }
         }
+
+        _isRotatingMode = false;
 
         // Суворо обмежуємо швидкість (від половинної швидкості назад до повної вперед)
         float maxSpeed = _hullStats.MaxSpeed;
@@ -73,6 +92,14 @@ public class TankMovement : MonoBehaviour
     public void SetMoveDirection(Vector3 direction)
     {
         _currentMoveDirection = direction;
+    }
+
+
+    public void SetRotateDirection(Vector3 direction)
+    {
+        _isRotatingMode = true;
+        _currentMoveDirection = direction;
+
     }
 
     private void Decelerate(float decelerationRate)
