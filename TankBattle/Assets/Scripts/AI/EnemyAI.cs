@@ -21,6 +21,9 @@ public class EnemyAI : MonoBehaviour
 
     [SerializeField] private LayerMask _obstacleLayers;
 
+    private bool _isHaveObstacle = false;
+
+
     public void Initialize(TankBehaviour controllingTank, TankBehaviour targetTank)
     {
         MyTank = controllingTank;
@@ -45,18 +48,18 @@ public class EnemyAI : MonoBehaviour
         _cts.Cancel();
     }
 
-    public bool FireTarget = true;
-
     private async UniTask ActivityAsync()
     {
         while (!_cts.IsCancellationRequested)
         {
+
             if (MyTank == null)
                 _cts.Cancel();
 
+            _isHaveObstacle = HasObstacleBetweenTarget();
+
             GoToTheTarget();
-            if (FireTarget)
-                ShootingAI();
+            ShootingAI();
 
             await UniTask.Yield(PlayerLoopTiming.Update);
         }
@@ -72,7 +75,7 @@ public class EnemyAI : MonoBehaviour
         Vector3 myPosition = MyTank.transform.position;
         Vector3 targetPosition = TargetTank.transform.position;
 
-        if (Vector3.Distance(myPosition, targetPosition) < enemySettings.StopMovingRange)
+        if (Vector3.Distance(myPosition, targetPosition) < enemySettings.StopMovingRange && _isHaveObstacle)
         {
             if (Vector3.Distance(myPosition, targetPosition) > enemySettings.RotatingRange &&
             !IsAimedAt(MyTank.transform, TargetTank.transform.position, 10))
@@ -125,13 +128,13 @@ public class EnemyAI : MonoBehaviour
         if (MyTank == null || MyTank.transform == null)
             return;
 
-        if (IsShotingRange() && !HasObstacleBetween())
+        if (IsShotingRange())
         {
             MyTank.RotateTurret(DirectionToTarget(TargetTank.transform.position));
 
             foreach (var gun in MyTank.TankCannon)
             {
-                if (!HasObstacleBetween() && IsAimedAt(gun.transform.parent, TargetTank.transform.position, Is_In_Turret_Sight))
+                if (IsAimedAt(gun.transform.parent, TargetTank.transform.position, Is_In_Turret_Sight) || _isHaveObstacle)
                     gun.TryShoot();
             }
         }
@@ -139,10 +142,10 @@ public class EnemyAI : MonoBehaviour
 
     private bool IsShotingRange() => Vector3.Distance(MyTank.transform.position, TargetTank.transform.position) < enemySettings.ShootRange;
 
-    public bool HasObstacleBetween()
+    public bool HasObstacleBetweenTarget()
     {
-        Vector3 startPoint = MyTank.transform.position;
-        Vector3 endPoint = TargetTank.transform.position;
+        Vector3 startPoint = MyTank.transform.position + Vector3.up * 0.5f;
+        Vector3 endPoint = TargetTank.transform.position + Vector3.up * 0.5f;
 
         Vector3 direction = endPoint - startPoint;
         float distance = direction.magnitude;
@@ -167,16 +170,23 @@ public class EnemyAI : MonoBehaviour
                 }
             }
 
-            if (isMyCollider)
+            if (isMyCollider || hit.collider == MyTank.HullArmor.PartCollider)
                 continue;
+
+            if (hit.collider == TargetTank.HullArmor.PartCollider)
+                return false;
 
             foreach (var item in TargetTank.HullArmor.armorStats)
             {
                 if (hit.collider == item.Collider)
-                {
                     return false;
-                }
             }
+
+            //Debug.Log("hit collider info " + hit.collider.name);
+
+            //if (hit.collider.transform.parent != null && hit.collider.transform.parent.parent != null)
+            //    Debug.Log("hit collider info " + hit.collider.transform.parent.parent.name);
+
 
             return true;
         }

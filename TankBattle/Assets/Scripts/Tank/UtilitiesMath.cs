@@ -26,22 +26,17 @@ public static class UtilitiesMath
 
         float effectiveArmor = armorStat.ArmorThickness / Mathf.Max(Mathf.Cos(impactAngleRad), 0.05f);
 
-        int damage = shellInfo.Damage;
-        int critChance = Base_Critical_Chance;
 
-        GetCriticalDamage(tankBehaviour, armorStat, critChance);
 
         if (shellInfo.Penetration >= effectiveArmor)
         {
 
-            tankBehaviour.TankHealthSystem.CurrentHealth = tankBehaviour.TankHealthSystem.CurrentHealth - damage;
+            int damage = shellInfo.Damage;
+            int critChance = Base_Critical_Chance;
             
-            /*
-            Debug.Log(tankBehaviour.gameObject.name + 
-            " Last health " + tankBehaviour.TankHealthSystem.CurrentHealth + 
-            " Penetrated " + effectiveArmor + 
-            " Shell " + shellInfo.Penetration);
-            */
+            tankBehaviour.TankHealthSystem.CurrentHealth = tankBehaviour.TankHealthSystem.CurrentHealth - damage;
+            GetCriticalDamage(tankBehaviour, armorStat, critChance);
+
         }
         else
         {
@@ -92,17 +87,17 @@ public static class UtilitiesMath
     }
 
     public static IEnumerable<T> Shuffle<T>(this IEnumerable<T> input)
-{
-    List<T> output = new();
-    //System.Random rand = new System.Random();
-
-    foreach (var entry in input)
     {
-        int position = Random.Range(0,output.Count);
-        output.Add((position == output.Count) ? entry : output[position]);
-        output[position] = entry;
-    }
+        List<T> output = new();
+        //System.Random rand = new System.Random();
 
-    return output;
-}
+        foreach (var entry in input)
+        {
+            int position = Random.Range(0, output.Count);
+            output.Add((position == output.Count) ? entry : output[position]);
+            output[position] = entry;
+        }
+
+        return output;
+    }
 }

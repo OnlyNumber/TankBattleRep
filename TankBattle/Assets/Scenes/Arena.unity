@@ -1300,9 +1300,6 @@ MonoBehaviour:
     _spawnPositions:
     - {fileID: 1218625022}
     - {fileID: 1265711230}
-    - {fileID: 173069817}
-    - {fileID: 1998172845}
-    - {fileID: 766889139}
     waveCount: 2
     <EnemiesPerWave>k__BackingField: 2
   _rewardGiver:
